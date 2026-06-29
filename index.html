@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💴 알바 월급 계산기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f0f4ff;font-family:sans-serif;min-height:100vh;padding-bottom:80px}
+
+.top-bar{position:fixed;top:0;left:0;right:0;background:#4f46e5;color:#fff;z-index:200;padding:8px 16px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.top-bar .ttl{font-size:15px;font-weight:700;flex-shrink:0}
+.top-bar input[type=number]{background:rgba(255,255,255,.2);border:none;border-radius:6px;padding:5px 6px;color:#fff;font-size:14px;font-weight:600;outline:none;text-align:center}
+.top-bar input[type=number].inp-year{width:72px}
+.top-bar input[type=number].inp-month{width:44px}
+.top-bar .sep{opacity:.6;font-size:13px;flex-shrink:0}
+
+.tab-bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e0e7ff;display:flex;z-index:100;box-shadow:0 -2px 8px rgba(79,70,229,.08)}
+.tb{flex:1;padding:10px 0 8px;border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:#a5b4fc;font-family:inherit}
+.tb.active{color:#4f46e5;font-weight:700}
+.tb .ic{font-size:20px;line-height:1}
+
+.tab-content{display:none;padding:68px 16px 16px;max-width:720px;margin:0 auto}
+.tab-content.active{display:block}
+
+.box{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(79,70,229,.08);border:1px solid #e0e7ff}
+.box-title{font-size:13px;font-weight:700;color:#4f46e5;margin-bottom:12px}
+
+/* 요약 카드 */
+.sum-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
+.sum-card{background:#fff;border-radius:12px;padding:14px;text-align:center;border:1px solid #e0e7ff;box-shadow:0 1px 3px rgba(79,70,229,.06)}
+.sum-card .sv{font-size:18px;font-weight:700;color:#4f46e5;margin-bottom:3px}
+.sum-card .sl{font-size:11px;color:#94a3b8}
+.total-card{background:linear-gradient(135deg,#4f46e5,#7c3aed);border-radius:14px;padding:16px;text-align:center;margin-bottom:14px;color:#fff}
+.total-card .tv{font-size:26px;font-weight:700;margin-bottom:4px}
+.total-card .tl{font-size:12px;opacity:.8}
+
+/* 시급 설정 */
+.wage-row{display:flex;align-items:center;gap:10px}
+.wage-row label{font-size:13px;color:#64748b;flex-shrink:0}
+.wage-inp{border:1.5px solid #e0e7ff;border-radius:8px;padding:8px 12px;font-size:15px;font-weight:600;color:#1e293b;outline:none;width:140px;text-align:right}
+.wage-inp:focus{border-color:#4f46e5}
+.wage-unit{font-size:13px;color:#64748b}
+
+/* 달력 */
+.cal-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.cal-nav span{font-size:14px;font-weight:700;color:#1e293b}
+.cal-nav button{background:#f1f5f9;border:none;border-radius:8px;padding:5px 14px;color:#4f46e5;cursor:pointer;font-size:14px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-head{text-align:center;font-size:10px;font-weight:700;color:#94a3b8;padding:5px 0}
+.cal-head:first-child{color:#f87171}
+.cal-head:last-child{color:#60a5fa}
+.cal-day{border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9;min-height:70px;cursor:pointer;padding:4px 3px;text-align:center;transition:all .15s;position:relative;overflow:hidden;word-break:keep-all}
+.cal-day:hover{border-color:#c7d2fe;background:#eef2ff}
+.cal-day.today{border:2px solid #4f46e5}
+.cal-day.worked{background:#eef2ff;border-color:#c7d2fe}
+.cal-day.empty{background:transparent;border-color:transparent;cursor:default}
+.cal-day .dn{font-size:10px;color:#94a3b8;display:block;margin-bottom:3px}
+.cal-day.sun .dn{color:#f87171}
+.cal-day.sat .dn{color:#60a5fa}
+.cal-day .dh{font-size:9px;color:#4f46e5;font-weight:600;line-height:1.6;display:block}
+.cal-day .dp{font-size:8px;color:#7c3aed;display:block;line-height:1.5}
+.cal-day .dsep{font-size:8px;color:#c7d2fe;display:block;line-height:1}
+
+/* 시간 입력 모달 */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;display:none;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;box-shadow:0 -4px 20px rgba(0,0,0,.15)}
+.modal-title{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px}
+.modal-date{font-size:12px;color:#94a3b8;margin-bottom:14px}
+.time-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-bottom:12px}
+.time-inp{border:1.5px solid #e0e7ff;border-radius:8px;padding:10px;font-size:16px;outline:none;text-align:center;width:100%;font-family:inherit}
+.time-inp:focus{border-color:#4f46e5}
+.time-sep{font-size:14px;color:#94a3b8;text-align:center}
+.modal-calc{background:#f8fafc;border-radius:8px;padding:10px;font-size:13px;color:#4f46e5;font-weight:600;margin-bottom:14px;text-align:center;min-height:36px}
+.modal-btns{display:flex;gap:8px}
+.mbtn{flex:1;border:none;border-radius:10px;padding:12px;font-size:14px;cursor:pointer;font-family:inherit;font-weight:600}
+.mbtn.cancel{background:#f1f5f9;color:#64748b}
+.mbtn.save{background:#4f46e5;color:#fff}
+.mbtn.del{background:#fee2e2;color:#ef4444}
+
+/* 근무 목록 */
+.work-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.work-item:last-child{border-bottom:none}
+.work-date{color:#64748b;flex-shrink:0;width:80px}
+.work-time{color:#1e293b;font-weight:500;flex:1;text-align:center}
+.work-pay{color:#4f46e5;font-weight:700;flex-shrink:0}
+.work-del{background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;margin-left:8px}
+.work-del:hover{color:#ef4444}
+
+/* 인센티브 */
+.inc-form{display:grid;grid-template-columns:90px 1fr 100px 36px;gap:6px;align-items:center;margin-bottom:8px}
+.inc-form input,.inc-form select{border:1.5px solid #e0e7ff;border-radius:8px;padding:7px 8px;font-size:12px;color:#1e293b;outline:none;width:100%;font-family:inherit}
+.inc-form input:focus,.inc-form select:focus{border-color:#4f46e5}
+.inc-add-btn{background:#4f46e5;color:#fff;border:none;border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer;flex-shrink:0}
+.inc-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.inc-item:last-child{border-bottom:none}
+.inc-date{color:#64748b;flex-shrink:0;width:65px}
+.inc-reason{color:#1e293b;flex:1;margin:0 8px}
+.inc-amount{color:#7c3aed;font-weight:700;flex-shrink:0}
+.inc-del{background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;margin-left:6px}
+.inc-del:hover{color:#ef4444}
+
+/* 토스트 */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#4f46e5;color:#fff;padding:8px 20px;border-radius:20px;font-size:12px;display:none;z-index:999;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span class="ttl">💴 알바 계산기</span>
+  <input type="number" class="inp-year" id="g-year" min="2020" max="2099" value="2026" onchange="onYMChange()">
+  <span class="sep">년</span>
+  <input type="number" class="inp-month" id="g-month" min="1" max="12" value="6" onchange="onYMChange()">
+  <span class="sep">월</span>
+</div>
+
+<!-- 탭1: 요약 -->
+<div class="tab-content active" id="tab-summary">
+  <div class="total-card">
+    <div class="tv" id="total-pay">0엔</div>
+    <div class="tl">이번달 예상 총 급여 (기본급 + 인센티브)</div>
+  </div>
+  <div class="sum-cards">
+    <div class="sum-card"><div class="sv" id="s-days">0일</div><div class="sl">총 근무일</div></div>
+    <div class="sum-card"><div class="sv" id="s-hours">0시간</div><div class="sl">총 근무시간</div></div>
+    <div class="sum-card"><div class="sv" id="s-base">0엔</div><div class="sl">기본급</div></div>
+    <div class="sum-card"><div class="sv" id="s-inc">0엔</div><div class="sl">인센티브</div></div>
+  </div>
+
+  <div class="box">
+    <div class="box-title">⚙️ 시급 설정</div>
+    <div class="wage-row">
+      <label>시급</label>
+      <input type="number" class="wage-inp" id="wage-inp" value="1200" oninput="onWageChange()">
+      <span class="wage-unit">엔 / 시간</span>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="box-title">📋 이번달 근무 목록</div>
+    <div id="work-list"><div style="text-align:center;color:#cbd5e1;font-size:13px;padding:16px">근무 기록이 없어요</div></div>
+  </div>
+</div>
+
+<!-- 탭2: 달력 -->
+<div class="tab-content" id="tab-cal">
+  <div class="box">
+    <div class="cal-nav">
+      <button onclick="calMove(-1)">◀</button>
+      <span id="cal-title"></span>
+      <button onclick="calMove(1)">▶</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+  <div style="font-size:11px;color:#94a3b8;text-align:center;margin-top:-8px">날짜를 클릭해서 출퇴근 시간을 입력하세요</div>
+</div>
+
+<!-- 탭3: 인센티브 -->
+<div class="tab-content" id="tab-inc">
+  <div class="box">
+    <div class="box-title">➕ 인센티브 추가</div>
+    <div class="inc-form">
+      <input type="date" id="inc-date">
+      <input type="text" id="inc-reason" placeholder="사유 (예: 추가근무)">
+      <input type="number" id="inc-amount" placeholder="금액 (엔)">
+      <button class="inc-add-btn" onclick="addInc()">+</button>
+    </div>
+  </div>
+  <div class="box">
+    <div class="box-title">🎁 인센티브 목록</div>
+    <div id="inc-list"><div style="text-align:center;color:#cbd5e1;font-size:13px;padding:16px">인센티브 기록이 없어요</div></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:#64748b;padding-top:10px;border-top:1px solid #f1f5f9;margin-top:8px">
+      <span>인센티브 합계</span>
+      <span style="font-weight:700;color:#7c3aed" id="inc-total">0엔</span>
+    </div>
+  </div>
+</div>
+
+<!-- 시간 입력 모달 -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title">⏰ 근무 시간 입력</div>
+    <div class="modal-date" id="modal-date-lbl"></div>
+    <div class="time-row">
+      <input type="time" class="time-inp" id="modal-start" oninput="calcModalPay()">
+      <div class="time-sep">→</div>
+      <input type="time" class="time-inp" id="modal-end" oninput="calcModalPay()">
+    </div>
+    <div class="modal-calc" id="modal-calc">출퇴근 시간을 입력하세요</div>
+    <div class="modal-btns">
+      <button class="mbtn del" onclick="delWork()">삭제</button>
+      <button class="mbtn cancel" onclick="closeModal()">취소</button>
+      <button class="mbtn save" onclick="saveWork()">저장</button>
+    </div>
+  </div>
+</div>
+
+<nav class="tab-bar">
+  <button class="tb active" id="tbtn-summary" onclick="goTab('summary')"><span class="ic">💰</span>요약</button>
+  <button class="tb" id="tbtn-cal" onclick="goTab('cal')"><span class="ic">📅</span>달력</button>
+  <button class="tb" id="tbtn-inc" onclick="goTab('inc')"><span class="ic">🎁</span>인센티브</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var SAVE_KEY = 'salary_calc_v1';
+var data = { wage: 1200, works: {}, incentives: [] };
+var gYear = 2026, gMonth = 6;
+var modalDate = null;
+var DAYS = ['일','월','화','수','목','금','토'];
+var MONTHS_KO = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+function load(){ try{ var r=localStorage.getItem(SAVE_KEY); if(r) data=JSON.parse(r); }catch(e){} }
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
+function fmt(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtMoney(v){ return Math.round(v).toLocaleString('ja-JP')+'엔'; }
+function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},1800); }
+
+// 탭 이동
+function goTab(id){
+  document.querySelectorAll('.tab-content').forEach(function(el){el.classList.remove('active');});
+  document.querySelectorAll('.tb').forEach(function(el){el.classList.remove('active');});
+  document.getElementById('tab-'+id).classList.add('active');
+  document.getElementById('tbtn-'+id).classList.add('active');
+  if(id==='cal') renderCal();
+  if(id==='summary') renderSummary();
+  if(id==='inc') renderInc();
+}
+
+// 년/월 변경
+function onYMChange(){
+  var y=parseInt(document.getElementById('g-year').value)||2026;
+  var m=parseInt(document.getElementById('g-month').value)||1;
+  if(m<1||m>12) return;
+  gYear=y; gMonth=m;
+  renderCal(); renderSummary(); renderInc();
+}
+
+// 시급 변경
+function onWageChange(){
+  var w=parseInt(document.getElementById('wage-inp').value)||0;
+  data.wage=w; save(); renderSummary();
+}
+
+// 근무 시간 계산
+function calcHours(start, end){
+  if(!start||!end) return 0;
+  var sp=start.split(':'), ep=end.split(':');
+  var sm=+sp[0]*60+ +sp[1], em=+ep[0]*60+ +ep[1];
+  if(em<=sm) em+=24*60; // 자정 넘기는 경우
+  return (em-sm)/60;
+}
+
+// 이번달 데이터
+function getYM(){ return gYear+'-'+String(gMonth).padStart(2,'0'); }
+
+function getMonthWorks(){
+  var ym=getYM();
+  return Object.keys(data.works).filter(function(k){return k.startsWith(ym);}).sort();
+}
+
+function getMonthIncs(){
+  var ym=getYM();
+  return (data.incentives||[]).filter(function(i){return i.date&&i.date.startsWith(ym);});
+}
+
+// 요약
+function renderSummary(){
+  document.getElementById('wage-inp').value=data.wage;
+  var works=getMonthWorks();
+  var totalHours=0;
+  works.forEach(function(k){
+    var w=data.works[k];
+    totalHours+=calcHours(w.start,w.end);
+  });
+  var basePay=totalHours*data.wage;
+  var incs=getMonthIncs();
+  var incTotal=incs.reduce(function(s,i){return s+(+i.amount||0);},0);
+  var total=basePay+incTotal;
+
+  document.getElementById('total-pay').textContent=fmtMoney(total);
+  document.getElementById('s-days').textContent=works.length+'일';
+  document.getElementById('s-hours').textContent=Math.floor(totalHours)+'시간 '+Math.round((totalHours%1)*60)+'분';
+  document.getElementById('s-base').textContent=fmtMoney(basePay);
+  document.getElementById('s-inc').textContent=fmtMoney(incTotal);
+
+  // 근무 목록
+  var wl=document.getElementById('work-list');
+  if(works.length===0){wl.innerHTML='<div style="text-align:center;color:#cbd5e1;font-size:13px;padding:16px">근무 기록이 없어요</div>';return;}
+  wl.innerHTML=works.map(function(k){
+    var w=data.works[k],d=new Date(k+'T00:00:00');
+    var h=calcHours(w.start,w.end);
+    var pay=h*data.wage;
+    var ds=(d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+')';
+    return '<div class="work-item">'
+      +'<span class="work-date">'+ds+'</span>'
+      +'<span class="work-time">'+w.start+' ~ '+w.end+' ('+Math.floor(h)+'h'+Math.round((h%1)*60)+'m)</span>'
+      +'<span class="work-pay">'+fmtMoney(pay)+'</span>'
+      +'<button class="work-del" onclick="deleteWork(\''+k+'\')">✕</button>'
+      +'</div>';
+  }).join('');
+}
+
+function deleteWork(k){
+  if(!confirm('이 근무 기록을 삭제할까요?')) return;
+  delete data.works[k]; save(); renderSummary(); renderCal();
+  toast('삭제됐어요');
+}
+
+// 달력
+function renderCal(){
+  var y=gYear, m=gMonth-1;
+  document.getElementById('cal-title').textContent=y+'년 '+MONTHS_KO[m];
+  var first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate();
+  var today=fmt(new Date());
+  var html=DAYS.map(function(d){return '<div class="cal-head">'+d+'</div>';}).join('');
+  for(var i=0;i<first;i++) html+='<div class="cal-day empty"></div>';
+  for(var d=1;d<=last;d++){
+    var ds=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    var w=data.works[ds];
+    var dow=(first+d-1)%7;
+    var cls='cal-day'+(dow===0?' sun':dow===6?' sat':'')+(ds===today?' today':'')+(w?' worked':'');
+    var inner='<span class="dn">'+d+'</span>';
+    if(w){
+      var h=calcHours(w.start,w.end);
+      var hh=Math.floor(h), hm=Math.round((h%1)*60);
+      inner+='<span class="dh">'+w.start+'</span>';
+      inner+='<span class="dsep">↓</span>';
+      inner+='<span class="dh">'+w.end+'</span>';
+      inner+='<span class="dp">('+hh+'h'+String(hm).padStart(2,'0')+'m)</span>';
+      inner+='<span class="dp">'+fmtMoney(h*data.wage)+'</span>';
+    }
+    html+='<div class="'+cls+'" onclick="openModal(\''+ds+'\')">' +inner+'</div>';
+  }
+  document.getElementById('cal-grid').innerHTML=html;
+}
+
+function calMove(dir){
+  gMonth+=dir;
+  if(gMonth<1){gMonth=12;gYear--;}
+  if(gMonth>12){gMonth=1;gYear++;}
+  document.getElementById('g-year').value=gYear;
+  document.getElementById('g-month').value=gMonth;
+  renderCal();
+}
+
+// 모달
+function openModal(ds){
+  modalDate=ds;
+  var d=new Date(ds+'T00:00:00');
+  document.getElementById('modal-date-lbl').textContent=d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DAYS[d.getDay()]+')';
+  var w=data.works[ds];
+  document.getElementById('modal-start').value=w?w.start:'09:00';
+  document.getElementById('modal-end').value=w?w.end:'18:00';
+  calcModalPay();
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+  modalDate=null;
+}
+
+function calcModalPay(){
+  var s=document.getElementById('modal-start').value;
+  var e=document.getElementById('modal-end').value;
+  var h=calcHours(s,e);
+  if(h<=0){document.getElementById('modal-calc').textContent='시간을 확인해주세요';return;}
+  var pay=h*data.wage;
+  document.getElementById('modal-calc').textContent=
+    Math.floor(h)+'시간 '+Math.round((h%1)*60)+'분 → '+fmtMoney(pay);
+}
+
+function saveWork(){
+  if(!modalDate) return;
+  var s=document.getElementById('modal-start').value;
+  var e=document.getElementById('modal-end').value;
+  if(!s||!e){toast('시간을 입력해주세요!');return;}
+  if(calcHours(s,e)<=0){toast('퇴근 시간을 확인해주세요!');return;}
+  data.works[modalDate]={start:s,end:e};
+  save(); closeModal(); renderCal(); renderSummary();
+  toast('✅ 저장됐어요!');
+}
+
+function delWork(){
+  if(!modalDate||!data.works[modalDate]){closeModal();return;}
+  if(!confirm('이 날 근무 기록을 삭제할까요?')) return;
+  delete data.works[modalDate];
+  save(); closeModal(); renderCal(); renderSummary();
+  toast('삭제됐어요');
+}
+
+// 인센티브
+function addInc(){
+  var date=document.getElementById('inc-date').value;
+  var reason=document.getElementById('inc-reason').value.trim();
+  var amount=+document.getElementById('inc-amount').value;
+  if(!date||!reason||!amount){toast('날짜, 사유, 금액을 모두 입력해주세요!');return;}
+  if(!data.incentives) data.incentives=[];
+  data.incentives.push({id:Date.now(),date:date,reason:reason,amount:amount});
+  save();
+  document.getElementById('inc-date').value='';
+  document.getElementById('inc-reason').value='';
+  document.getElementById('inc-amount').value='';
+  renderInc(); renderSummary();
+  toast('🎁 인센티브 추가됐어요!');
+}
+
+function delInc(id){
+  if(!confirm('삭제할까요?')) return;
+  data.incentives=data.incentives.filter(function(i){return i.id!==id;});
+  save(); renderInc(); renderSummary();
+}
+
+function renderInc(){
+  var incs=getMonthIncs();
+  var total=incs.reduce(function(s,i){return s+(+i.amount||0);},0);
+  document.getElementById('inc-total').textContent=fmtMoney(total);
+  var el=document.getElementById('inc-list');
+  if(incs.length===0){el.innerHTML='<div style="text-align:center;color:#cbd5e1;font-size:13px;padding:16px">인센티브 기록이 없어요</div>';return;}
+  el.innerHTML=incs.sort(function(a,b){return a.date.localeCompare(b.date);}).map(function(i){
+    var d=new Date(i.date+'T00:00:00');
+    var ds=(d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+')';
+    return '<div class="inc-item">'
+      +'<span class="inc-date">'+ds+'</span>'
+      +'<span class="inc-reason">'+i.reason+'</span>'
+      +'<span class="inc-amount">+'+fmtMoney(i.amount)+'</span>'
+      +'<button class="inc-del" onclick="delInc('+i.id+')">✕</button>'
+      +'</div>';
+  }).join('');
+}
+
+// 모달 오버레이 클릭시 닫기
+document.getElementById('modal-overlay').onclick=function(e){
+  if(e.target===this) closeModal();
+};
+
+// 초기화
+load();
+var now=new Date();
+gYear=now.getFullYear(); gMonth=now.getMonth()+1;
+document.getElementById('g-year').value=gYear;
+document.getElementById('g-month').value=gMonth;
+document.getElementById('inc-date').value=fmt(now);
+renderSummary();
+renderCal();
+</script>
+</body>
+</html>
